@@ -331,22 +331,10 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         options!!
         handler!!
         val binderHandler = object : IAutoRedirectHandler.Stub() {
-            override fun judgeFlow(
-                ipProtocol: Int,
-                sourceAddress: String?,
-                sourcePort: Int,
-                destinationAddress: String?,
-                destinationPort: Int,
-                firstPacket: ByteArray?,
-            ): Int = try {
-                handler.judgeFlow(
-                    ipProtocol,
-                    sourceAddress,
-                    sourcePort,
-                    destinationAddress,
-                    destinationPort,
-                    firstPacket,
-                )
+            // libbox hands us one end of its judge socketpair; the root service detaches it
+            // and talks the judge protocol with libbox directly.
+            override fun getJudgeFlowFileDescriptor(): ParcelFileDescriptor = try {
+                ParcelFileDescriptor.adoptFd(handler.judgeFlowFileDescriptor())
             } catch (e: Exception) {
                 throw IllegalStateException(e.message ?: e.toString())
             }
