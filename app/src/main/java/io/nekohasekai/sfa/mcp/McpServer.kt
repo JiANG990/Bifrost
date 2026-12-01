@@ -50,7 +50,8 @@ object McpServer {
     private const val MAX_CONNECTIONS = 64
     private const val SESSION_TTL_MS = 30 * 60 * 1000L
 
-    private val SUPPORTED_VERSIONS = listOf("2025-06-18", "2025-03-26", "2024-11-05")
+    private val SUPPORTED_VERSIONS =
+        listOf("2026-07-28", "2025-06-18", "2025-03-26", "2024-11-05")
 
     @Volatile
     private var serverSocket: ServerSocket? = null

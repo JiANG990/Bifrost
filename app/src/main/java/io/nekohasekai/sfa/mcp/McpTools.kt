@@ -21,8 +21,12 @@ object McpTools {
 
     private const val PROTOCOL_VERSION = "2025-06-18"
 
+    /** Modern wire revision: server/discover handshake + per-request `_meta` envelope. */
+    private const val MODERN_VERSION = "2026-07-28"
+
     /** Versions we can actually speak, newest first. */
-    private val SUPPORTED_VERSIONS = listOf("2025-06-18", "2025-03-26", "2024-11-05")
+    private val SUPPORTED_VERSIONS =
+        listOf(MODERN_VERSION, "2025-06-18", "2025-03-26", "2024-11-05")
     private const val SERVER_NAME = "Bifrost"
     private const val SERVER_VERSION = "1.0.0"
 
@@ -49,7 +53,15 @@ object McpTools {
                 .put("serverInfo", JSONObject().put("name", SERVER_NAME).put("version", SERVER_VERSION)))
             "notifications/initialized" -> "{}"
             "ping" -> result(id, JSONObject())
-            "tools/list" -> result(id, JSONObject().put("tools", toolList()))
+            // 2026-07-28 handshake: the modern client probes with this instead of initialize.
+            "server/discover" -> result(id, discover())
+            "tools/list" -> result(
+                id,
+                JSONObject()
+                    .put("ttlMs", 0)
+                    .put("cacheScope", "private")
+                    .put("tools", toolList()),
+            )
             "tools/call" -> callTool(id, params)
             else -> McpServer.jsonRpcError(id, -32601, "method not found: $method")
         }
@@ -59,11 +71,23 @@ object McpTools {
     private fun negotiateVersion(requested: String): String =
         if (requested in SUPPORTED_VERSIONS) requested else PROTOCOL_VERSION
 
-    private fun result(id: Any?, payload: JSONObject): String = JSONObject()
-        .put("jsonrpc", "2.0")
-        .put("id", id ?: JSONObject.NULL)
-        .put("result", payload)
-        .toString()
+    /** 2026-07-28 requires resultType on every result; legacy clients ignore the extra key. */
+    private fun result(id: Any?, payload: JSONObject): String {
+        if (!payload.has("resultType")) payload.put("resultType", "complete")
+        return JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", id ?: JSONObject.NULL)
+            .put("result", payload)
+            .toString()
+    }
+
+    /** server/discover payload: which revisions we speak, and the tool surface we expose. */
+    private fun discover(): JSONObject = JSONObject()
+        .put("supportedVersions", JSONArray(SUPPORTED_VERSIONS))
+        .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
+        .put("ttlMs", 0)
+        .put("cacheScope", "private")
+        .put("instructions", "$SERVER_NAME VPN control surface")
 
     private fun text(id: Any?, payload: Any): String {
         val body = JSONObject()
