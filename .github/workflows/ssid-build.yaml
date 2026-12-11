@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       sb_tag:
-        description: "sing-box tag to build (default: latest upstream release)"
+        description: "sing-box tag to build (default: latest upstream stable release)"
         required: false
       force:
         description: "rebuild even if the release already exists"
@@ -34,8 +34,16 @@ jobs:
           set -euo pipefail
           TAG="$INPUT_TAG"
           if [ -z "$TAG" ]; then
-            TAG=$(gh api 'repos/SagerNet/sing-box/releases?per_page=20' \
-              --jq '[.[] | select(.draft == false)][0].tag_name')
+            # Prefer the newest stable release; alpha/beta tags change the libbox
+            # API between builds and break compilation, so only fall back to a
+            # prerelease when no stable release exists at all.
+            RELEASES=$(gh api 'repos/SagerNet/sing-box/releases?per_page=30')
+            TAG=$(printf '%s' "$RELEASES" | jq -r \
+              '[.[] | select(.draft == false and .prerelease == false)][0].tag_name // empty')
+            if [ -z "$TAG" ]; then
+              TAG=$(printf '%s' "$RELEASES" | jq -r \
+                '[.[] | select(.draft == false)][0].tag_name // empty')
+            fi
           fi
           if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
             echo "no upstream tag found" >&2
