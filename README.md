@@ -106,19 +106,22 @@ flowchart LR
 
 - 只绑定回环地址，局域网和外部设备连不上；
 - 设置里可填访问令牌，填了就要求 `Authorization: Bearer <token>`，留空则不校验；
-- 协议为 MCP `2024-11-05`，传输层是简化的 Streamable HTTP：只处理 `POST`（`/mcp` 或 `/`），不提供 SSE 流；`/health` 返回存活与版本。
+- 协议支持 MCP `2026-07-28`（现代、无状态）以及 `2025-06-18` / `2025-03-26` / `2024-11-05`（legacy、会话式）；传输层是简化的 Streamable HTTP：只处理 `POST`（`/mcp` 或 `/`），不提供 SSE 流；`/health` 返回存活与版本。
 
 可用的工具：
 
 | 工具 | 作用 |
 |---|---|
-| `status` | 连接状态、核心版本、实时上下行、clash 模式、当前配置 |
-| `outbounds` | 所有出站组与成员、最近一次测速延迟 |
-| `connections` | 活动连接（目标、命中规则、出站链） |
-| `logs` | 最近的核心日志（可按级别过滤，可用 `grep` 按关键词筛选） |
-| `profiles` / `get_profile` | 配置列表 / 读取某个配置的 JSON |
-| `runtime_config` | 实际交给内核的配置（含 SSID 与网关 DNS 注入） |
-| `update_profile` | 写入配置内容、校验 JSON，可选立即重载内核 |
+| `status` / `health` | 连接状态、核心版本、实时上下行、clash 模式、当前配置 / 轻量存活与判定 |
+| `outbounds` | 所有出站组与成员、最近一次测速延迟、过期标记 |
+| `connections` | 活动连接（目标、命中规则、出站链），可按关键词过滤 |
+| `logs` | 最近的核心日志（级别、`grep` 关键词、游标与时间过滤） |
+| `profiles` / `get_profile` | 配置列表 / 读取某个配置的 JSON（默认脱敏） |
+| `runtime_config` | 实际交给内核的配置（含 SSID 与网关 DNS 注入，可只看摘要） |
+| `update_profile` / `rollback_profile` | 写入配置内容、校验 JSON、可选立即重载 / 回滚到上次备份 |
+| `reload` | 用当前配置重载内核 |
+| `current_network` | 当前物理网络：传输方式、SSID、VPN 状态、网关与系统 DNS |
+| `diagnose` | 一次性体检：核心状态、网络、DNS 最终解析、解析耗时与最近告警 |
 | `device` | 应用、设备、内核与 MCP 服务信息 |
 | `dns_query` / `probe` | 解析域名（返回地址与耗时）/ 测试 TCP 连通与延迟 |
 | `ssid_mode` | 读取或改写 SSID 映射与网关 DNS 开关 |

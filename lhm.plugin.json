@@ -1,0 +1,436 @@
+{
+  "identifier": "jiang990-bifrost",
+  "name": "Bifrost · Wi-Fi 出站模式",
+  "version": "1.150.0",
+  "description": "Bifrost is a sing-box Android client tuned for per-Wi-Fi (SSID) outbound routing: each Wi-Fi maps to rule/global/direct mode and gateway DNS, applied live without rebuilding the VPN. LAN multicast/broadcast bypasses the tun, WireGuard & Tailscale are first-class, and a built-in local MCP server (127.0.0.1:18080) exposes 25 tools so AI agents can inspect status, connections, logs, DNS and SSID rules, and switch outbounds, profiles and the VPN core. Auto-updates from GitHub Releases.",
+  "author": "JiANG990",
+  "authorUrl": "https://github.com/JiANG990",
+  "homepage": "https://github.com/JiANG990/Bifrost",
+  "icon": "https://github.com/JiANG990.png",
+  "tags": [
+    "ai-agent",
+    "android",
+    "kotlin",
+    "mcp",
+    "mcp-server",
+    "proxy",
+    "sing-box",
+    "ssid",
+    "tailscale",
+    "vpn",
+    "wireguard"
+  ],
+  "tools": [
+    {
+      "name": "status",
+      "description": "Running state of the VPN core: connected, core version, live traffic, clash mode, selected profile.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "health",
+      "description": "Cheap liveness probe: ok flag, server name, core version and connected state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "outbounds",
+      "description": "All outbound groups (selectors, url-test) with items, last measured delay, lastTestAt/ageSeconds and a stale flag.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "connections",
+      "description": "Active proxied connections, newest first, with rule, outbound and chain.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum connections to return (1-500).",
+            "default": 50
+          },
+          "search": {
+            "type": "string",
+            "description": "Case-insensitive filter on destination/domain/outbound."
+          }
+        }
+      }
+    },
+    {
+      "name": "logs",
+      "description": "Recent core log lines buffered in the app.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum lines (1-500).",
+            "default": 100
+          },
+          "level": {
+            "type": "string",
+            "description": "Minimum level: debug, info, warn, error.",
+            "default": "info"
+          },
+          "grep": {
+            "type": "string",
+            "description": "Only return lines containing this text (case-insensitive)."
+          },
+          "since": {
+            "type": "integer",
+            "description": "Only return lines with a seq greater than this cursor."
+          },
+          "since_ms": {
+            "type": "integer",
+            "description": "Only return lines received after this unix-ms timestamp."
+          }
+        }
+      }
+    },
+    {
+      "name": "profiles",
+      "description": "Configuration profiles with type, subscription URL (credentials redacted by default) and which one is selected.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeSecrets": {
+            "type": "boolean",
+            "description": "Return subscription URLs untruncated/unredacted.",
+            "default": false
+          }
+        }
+      }
+    },
+    {
+      "name": "get_profile",
+      "description": "Read the JSON of one profile (truncated to maxChars). Secrets are redacted by default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Profile id from the profiles tool."
+          },
+          "maxChars": {
+            "type": "integer",
+            "description": "Maximum characters to return.",
+            "default": 20000
+          },
+          "includeSecrets": {
+            "type": "boolean",
+            "description": "Return credentials unredacted.",
+            "default": false
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "runtime_config",
+      "description": "The config actually handed to the core, including SSID and gateway DNS injection. Secrets are redacted by default.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxChars": {
+            "type": "integer",
+            "description": "Maximum characters to return.",
+            "default": 20000
+          },
+          "summary": {
+            "type": "boolean",
+            "description": "Return only outbound tags, DNS servers and rule count.",
+            "default": false
+          },
+          "includeSecrets": {
+            "type": "boolean",
+            "description": "Return credentials unredacted.",
+            "default": false
+          }
+        }
+      }
+    },
+    {
+      "name": "update_profile",
+      "description": "Replace a profile's JSON, validate it, optionally reload the core.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Profile id from the profiles tool."
+          },
+          "content": {
+            "type": "string",
+            "description": "Full JSON config text."
+          },
+          "reload": {
+            "type": "boolean",
+            "description": "Reload the core after writing.",
+            "default": true
+          }
+        },
+        "required": [
+          "id",
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "reload",
+      "description": "Reload the running core with the current profile.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "current_network",
+      "description": "The physical network right now: transports, SSID, VPN state, gateway and system DNS.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "rollback_profile",
+      "description": "Restore the backup written before the last update_profile call.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Profile id"
+          },
+          "reload": {
+            "type": "boolean",
+            "description": "Reload the core after restoring.",
+            "default": true
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "diagnose",
+      "description": "One-shot report: core status, current network, DNS final/tags, name resolution timings and recent warnings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "description": "Names to resolve; defaults to www.baidu.com and www.google.com."
+          }
+        }
+      }
+    },
+    {
+      "name": "device",
+      "description": "App, device, core and MCP server facts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "dns_query",
+      "description": "Resolve a name with the device resolver and report addresses and latency.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Hostname, e.g. www.google.com"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "ssid_mode",
+      "description": "Read or replace the SSID routing mapping and the gateway DNS switch.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "get or set.",
+            "default": "get"
+          },
+          "list": {
+            "type": "string",
+            "description": "Mapping lines, one 'SSID=mode' per line (mode: direct|global)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable SSID mode."
+          },
+          "dns": {
+            "type": "boolean",
+            "description": "Point DNS at the gateway on those networks."
+          },
+          "reload": {
+            "type": "boolean",
+            "description": "Reload the core after writing.",
+            "default": true
+          }
+        }
+      }
+    },
+    {
+      "name": "update_state",
+      "description": "In-app update state: latest version, cached APK and install status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "probe",
+      "description": "Open a TCP connection to host:port and report latency or the error.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Hostname or IP"
+          },
+          "port": {
+            "type": "integer",
+            "description": "TCP port.",
+            "default": 443
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "description": "Connect timeout in ms.",
+            "default": 3000
+          }
+        },
+        "required": [
+          "host"
+        ]
+      }
+    },
+    {
+      "name": "select_outbound",
+      "description": "Select an item inside an outbound group.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "Group tag, e.g. 🚀 出国"
+          },
+          "item": {
+            "type": "string",
+            "description": "Item tag inside the group"
+          }
+        },
+        "required": [
+          "group",
+          "item"
+        ]
+      }
+    },
+    {
+      "name": "close_connection",
+      "description": "Close one active connection by id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Connection id from the connections tool."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "close_all_connections",
+      "description": "Close every active connection.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "set_clash_mode",
+      "description": "Switch the clash mode (rule / global / direct).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "Target clash mode"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      }
+    },
+    {
+      "name": "url_test",
+      "description": "Trigger a latency test for an outbound group or item.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Group or outbound tag"
+          }
+        },
+        "required": [
+          "tag"
+        ]
+      }
+    },
+    {
+      "name": "service",
+      "description": "Start, stop or restart the VPN core.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "start, stop or restart"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "set_profile",
+      "description": "Select a profile as the active configuration. Restart the service afterwards to apply.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Profile id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    }
+  ]
+}
