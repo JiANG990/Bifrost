@@ -1,11 +1,17 @@
 # Bifrost · Wi-Fi 出站模式
 
+[![Release](https://img.shields.io/github/v/release/JiANG990/Bifrost?color=blue)](https://github.com/JiANG990/Bifrost/releases)
+[![Build](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml/badge.svg)](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)](#安装)
+[![sing-box](https://img.shields.io/badge/sing-box-1.14%20%2F%201.15-6f42c1)](https://github.com/SagerNet/sing-box)
+
 > Bifrost（彩虹桥）—— 基于 [sing-box](https://github.com/SagerNet/sing-box) 开发的 Android 客户端，专注于「按 Wi-Fi 自动切换出站模式与 DNS」。
 > 在家直连、出门走代理，不用每天手动点开关。
 
-> **本项目由 AI 编写与维护。** 代码、文档、提交记录与发布产物均由 AI 代理生成，人类只负责提需求、评审和真机验收。提 issue / PR 前请知悉：回复与改动同样可能来自 AI。
+> **English** — Bifrost (Rainbow Bridge) is a [sing-box](https://github.com/SagerNet/sing-box) Android client tuned for **per-Wi-Fi (SSID) routing**: each SSID maps to a sing-box outbound mode (`rule` / `global` / `direct`) applied live without rebuilding the VPN. LAN multicast/broadcast bypasses the tun so NAS/mDNS/DLNA discovery works, WireGuard & Tailscale are first-class endpoints, and a local **MCP server** (`127.0.0.1:18080`) lets AI agents inspect status, connections, logs and DNS, and switch outbounds/profiles. Built on [SagerNet/sing-box-for-android](https://github.com/SagerNet/sing-box-for-android), GPL-3.0. Default branch is `dev` (`main` is a mirror of upstream SFA).
 
-[![Build](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml/badge.svg)](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml)
+> **本项目由 AI 编写与维护。** 代码、文档、提交记录与发布产物均由 AI 代理生成，人类只负责提需求、评审和真机验收。提 issue / PR 前请知悉：回复与改动同样可能来自 AI。
 
 ## 为什么
 
@@ -15,6 +21,15 @@
 - 连上你指定的 Wi-Fi（比如家里的 Wi-Fi）→ 自动切到「直连」，局域网设备、NAS、投屏、mDNS 全部按本地网络走；
 - 离开 / 断开 Wi-Fi → 自动回到配置里的「规则」模式，Tailscale、WireGuard 等出口照常工作；
 - 切换是运行时热更新，不重建 VPN、不断流。
+
+```mermaid
+flowchart LR
+    W["Wi-Fi SSID / 蜂窝"] --> S["SSID 路由规则<br/>家里WiFi=direct · 办公室=global"]
+    S --> C["sing-box 内核<br/>WireGuard · Tailscale · rule"]
+    C --> O["出站<br/>🚀 出国 / 🏠 内网 / direct"]
+    AI["AI 客户端<br/>(MCP)"] --> M["内置 MCP 服务器<br/>127.0.0.1:18080"]
+    M --> C
+```
 
 ## 功能
 
@@ -153,6 +168,10 @@ ALIAS_PASS=key 密码
 ```
 
 fork 后请替换为自己的 keystore 与密码；沿用他人签名签出的 APK 无法覆盖安装，也无法通过系统校验。仓库与构建产物中不包含私钥。
+
+## 相关项目
+
+- [**Mimir**](https://github.com/JiANG990/mimir) — 同一作者的 Android 整机 MCP 网关：给 AI 31 个系统级工具（shell、logcat、包管理、截图、UI、网络）与审批/撤销/自检。网络层用 Bifrost，整机层用 Mimir，两层 MCP 配合可让 AI 从「隧道通没通」一直查到「App 崩没崩」。
 
 ## 许可
 
