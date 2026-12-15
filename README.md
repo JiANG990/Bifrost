@@ -133,6 +133,17 @@ flowchart LR
 | `service` | 启动、停止、重启内核 |
 | `set_profile` | 切换当前配置（之后需重启服务生效） |
 
+**状态与诊断**
+
+- `status` 返回 `verdict`（`ok` / `degraded` / `error`）、`runId`、`runStartedAt`；`verdict` 综合连接状态、最近一次 `diagnose` 结果、当前运行日志告警与出站测速是否过期。
+- `diagnose` 返回 `recentWarnings`（当前运行）与 `previousWarnings`（历史运行），每条带 `ts`、`ageSeconds`、`runId`、`currentRun`。
+- `outbounds` 每个成员带 `lastTestAt`、`ageSeconds`、`stale`，顶层带 `staleThresholdMs`；延迟超过阈值会标为过期。
+
+**凭据脱敏**
+
+- `get_profile`、`runtime_config`、`profiles` 默认把 `private_key`、`public_key`、`pre_shared_key`、`auth_key`、`password`、`token` 及订阅 URL 等敏感值替换为 `***`，并返回 `redacted: true` 与 `redactedFields`（被脱敏字段的路径）。
+- 只有显式传 `includeSecrets=true` 才返回原文；`runtime_config` 还支持 `summary=true`，只返回 outbound tags、DNS 服务器与规则数。
+
 客户端配置示例（以支持 HTTP 传输的客户端为例）：
 
 ```json
@@ -151,11 +162,16 @@ flowchart LR
 
 ## 构建
 
-推送 `main` 后手动触发，或每天 04:00（Asia/Shanghai）自动检查上游：
+手动触发，或每天 04:00（Asia/Shanghai）自动检查上游：
 
 ```
-gh workflow run ssid-build.yaml -R JiANG990/Bifrost -f sb_tag=v1.15.0-alpha.13
+gh workflow run ssid-build.yaml -R JiANG990/Bifrost -f sb_tag=v1.15.0-beta.1
 ```
+
+- 不传 `sb_tag` 时取上游最新非 draft Release；同一上游 tag 已构建过会跳过，上游发新版本后自动编译发布。
+- 版本号自动跟随上游：`1.<上游编码>.<补丁>`，例如上游 `1.15.x → 1.150.x`、`1.16.x → 1.160.x`、`2.0.x → 1.200.x`；同一上游 minor 内每遇到新上游 tag 补丁号 +1，跨 minor 归零。
+- 上游 tag 为预发布（含 `-alpha` / `-beta` / `-rc`）时，Release 标为 Pre-release；上游正式版才标 Latest。
+- 构建成功后 workflow 会把新的 `VERSION_NAME` / `UPSTREAM_TAG` 提交回 `main` 的 `version.properties`。
 
 Release 使用固定签名。构建前需在仓库 **Settings → Secrets and variables → Actions** 中配置：
 
