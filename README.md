@@ -1,7 +1,7 @@
 # Bifrost · Wi-Fi 出站模式
 
-[![Release](https://img.shields.io/github/v/release/JiANG990/Bifrost?color=blue)](https://github.com/JiANG990/Bifrost/releases)
-[![Build](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml/badge.svg)](https://github.com/JiANG990/Bifrost/actions/workflows/ssid-build.yaml)
+[![Release](https://img.shields.io/github/v/release/JiANG990/bifrost-singbox?color=blue)](https://github.com/JiANG990/bifrost-singbox/releases)
+[![Build](https://github.com/JiANG990/bifrost-singbox/actions/workflows/ssid-build.yaml/badge.svg)](https://github.com/JiANG990/bifrost-singbox/actions/workflows/ssid-build.yaml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-10%2B-3ddc84?logo=android&logoColor=white)](#安装)
 [![sing-box](https://img.shields.io/badge/sing-box-1.14%20%2F%201.15-6f42c1)](https://github.com/SagerNet/sing-box)
@@ -9,7 +9,7 @@
 > Bifrost（彩虹桥）—— 基于 [sing-box](https://github.com/SagerNet/sing-box) 开发的 Android 客户端，专注于「按 Wi-Fi 自动切换出站模式与 DNS」。
 > 在家直连、出门走代理，不用每天手动点开关。
 
-> **English** — Bifrost (Rainbow Bridge) is a [sing-box](https://github.com/SagerNet/sing-box) Android client tuned for **per-Wi-Fi (SSID) routing**: each SSID maps to a sing-box outbound mode (`rule` / `global` / `direct`) applied live without rebuilding the VPN. LAN multicast/broadcast bypasses the tun so NAS/mDNS/DLNA discovery works, WireGuard & Tailscale are first-class endpoints, and a local **MCP server** (`127.0.0.1:18080`) lets AI agents inspect status, connections, logs and DNS, and switch outbounds/profiles. Built on [SagerNet/sing-box-for-android](https://github.com/SagerNet/sing-box-for-android), GPL-3.0. Default branch is `dev` (`main` is a mirror of upstream SFA).
+> **English** — Bifrost (Rainbow Bridge) is a [sing-box](https://github.com/SagerNet/sing-box) Android client tuned for **per-Wi-Fi (SSID) routing**: each SSID maps to a sing-box outbound mode (`rule` / `global` / `direct`) applied live without rebuilding the VPN. LAN multicast/broadcast bypasses the tun so NAS/mDNS/DLNA discovery works, WireGuard & Tailscale are first-class endpoints, and a local **MCP server** (`127.0.0.1:18080`) lets AI agents inspect status, connections, logs and DNS, and switch outbounds/profiles. Built on [SagerNet/sing-box-for-android](https://github.com/SagerNet/sing-box-for-android), GPL-3.0. Default branch is `main`.
 
 > **本项目由 AI 编写与维护。** 代码、文档、提交记录与发布产物均由 AI 代理生成，人类只负责提需求、评审和真机验收。提 issue / PR 前请知悉：回复与改动同样可能来自 AI。
 
@@ -42,7 +42,7 @@ flowchart LR
 
 ## 安装
 
-从 [Releases](https://github.com/JiANG990/Bifrost/releases) 下载 `arm64-v8a` APK。
+从 [Releases](https://github.com/JiANG990/bifrost-singbox/releases) 下载 `arm64-v8a` APK。
 
 > 本分支使用独立签名，与官方 SFA 不兼容：安装前请先导出配置并卸载官方版，否则会提示签名冲突。卸载会清空 App 数据。
 
@@ -151,7 +151,7 @@ flowchart LR
 推送 `main` 后手动触发，或每天 04:00（Asia/Shanghai）自动检查上游：
 
 ```
-gh workflow run ssid-build.yaml -R JiANG990/Bifrost -f sb_tag=v1.15.0-alpha.13
+gh workflow run ssid-build.yaml -R JiANG990/bifrost-singbox -f sb_tag=v1.15.0-alpha.13
 ```
 
 Release 使用固定签名。构建前需在仓库 **Settings → Secrets and variables → Actions** 中配置：
@@ -181,4 +181,4 @@ GPL-3.0，基于 [SagerNet/sing-box-for-android](https://github.com/SagerNet/sin
 ## 声明
 
 本项目所有代码与文档均由 AI 生成，可能存在未经人工逐行验证的缺陷。使用前请自行评估风险。
-如遇到问题或有改进建议，欢迎在 [Issues](https://github.com/JiANG990/Bifrost/issues) 提交。
+如遇到问题或有改进建议，欢迎在 [Issues](https://github.com/JiANG990/bifrost-singbox/issues) 提交。
