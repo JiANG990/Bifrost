@@ -30,12 +30,159 @@ object McpTools {
     private const val SERVER_NAME = "Bifrost"
     private const val SERVER_VERSION = "1.0.0"
 
+    /** An outbound delay older than this is reported as stale. */
+    private const val STALE_MS = 10 * 60 * 1000L
+
+    /** A diagnose result older than this no longer affects the verdict. */
+    private const val DIAGNOSE_FRESH_MS = 10 * 60 * 1000L
+
+    private val SECRET_KEYS = setOf(
+        "private_key", "pre_shared_key", "password", "authorization", "token", "secret",
+        "uuid", "user_id", "api_key", "passphrase", "psk", "auth", "credentials",
+    )
+
+    private val SECRET_FIELD_REGEX = Regex(
+        "\"(private_key|pre_shared_key|password|authorization|token|secret|uuid|user_id|api_key|passphrase|psk)\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[0-9]+|true|false)",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun health(): String = JSONObject()
         .put("ok", true)
         .put("server", SERVER_NAME)
         .put("core", Libbox.version())
         .put("connected", McpState.connected)
+        .put("verdict", verdict())
+        .put("runId", McpState.runId)
         .toString()
+
+    /** ok: connected with no fresh problems; degraded: warnings/stale diagnostics; error: not connected. */
+    private fun verdict(): String {
+        if (!McpState.connected) return "error"
+        val now = System.currentTimeMillis()
+        val diagFresh = McpState.lastDiagnoseAt > 0 && now - McpState.lastDiagnoseAt <= DIAGNOSE_FRESH_MS
+        if (diagFresh && !McpState.lastDiagnoseOk) return "degraded"
+        if (!McpState.runtimeConfigError.isNullOrBlank()) return "degraded"
+        val runWarnings = McpState.snapshotLogs(200, 3).any { it.runId == McpState.runId }
+        if (runWarnings) return "degraded"
+        val isStale = { delay: Int, at: Long -> delay > 0 && at > 0 && now - at > STALE_MS }
+        if (McpState.groups.any { g -> g.items.any { isStale(it.urlTestDelay, it.lastTestAt) } }) return "degraded"
+        if (McpState.outbounds.any { isStale(it.urlTestDelay, it.lastTestAt) }) return "degraded"
+        return "ok"
+    }
+
+    private fun isSecretKey(key: String): Boolean {
+        val k = key.lowercase()
+        return k in SECRET_KEYS || k.endsWith("_key") || k.endsWith("_token") ||
+            k.endsWith("_secret") || k.contains("password")
+    }
+
+    private fun redactUrl(url: String): String {
+        val q = url.indexOf('?')
+        val head = if (q < 0) url else url.substring(0, q)
+        val maskedHead = head.split("/").joinToString("/") { seg ->
+            if (seg.length >= 16 && seg.none { it == '.' || it == ':' } && seg.all { it.isLetterOrDigit() || it == '_' || it == '-' }) "***" else seg
+        }
+        if (q < 0) return maskedHead
+        val query = url.substring(q + 1)
+        val parts = query.split("&").map { seg ->
+            val eq = seg.indexOf('=')
+            if (eq < 0) seg else seg.substring(0, eq) + "=***"
+        }
+        return maskedHead + "?" + parts.joinToString("&")
+    }
+
+    private fun redactStringValue(key: String, value: String, path: String, out: MutableList<String>): String {
+        if (isSecretKey(key) && value.isNotEmpty()) {
+            out.add(path)
+            return "***"
+        }
+        if (value.contains("://") && (value.contains("?") || value.length > 40)) {
+            val masked = redactUrl(value)
+            if (masked != value) {
+                out.add(path)
+                return masked
+            }
+        }
+        return value
+    }
+
+    private fun redactJson(node: Any?, path: String, out: MutableList<String>): Any? = when (node) {
+        is JSONObject -> {
+            val copy = JSONObject()
+            val keys = node.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = node.opt(k)
+                val childPath = if (path.isEmpty()) k else "$path.$k"
+                val masked = when {
+                    v == null || v == JSONObject.NULL -> JSONObject.NULL
+                    v is JSONObject || v is JSONArray -> redactJson(v, childPath, out)
+                    v is String -> redactStringValue(k, v, childPath, out)
+                    else -> if (isSecretKey(k)) { out.add(childPath); "***" } else v
+                }
+                copy.put(k, masked)
+            }
+            copy
+        }
+        is JSONArray -> {
+            val arr = JSONArray()
+            for (i in 0 until node.length()) {
+                val v = node.opt(i)
+                val childPath = "$path[$i]"
+                when {
+                    v == null || v == JSONObject.NULL -> arr.put(JSONObject.NULL)
+                    v is JSONObject || v is JSONArray -> arr.put(redactJson(v, childPath, out))
+                    v is String -> arr.put(redactStringValue("", v, childPath, out))
+                    else -> arr.put(v)
+                }
+            }
+            arr
+        }
+        else -> node
+    }
+
+    private fun redactRaw(text: String, out: MutableList<String>): String =
+        SECRET_FIELD_REGEX.replace(text) { m ->
+            out.add("content(regex)")
+            "\"${m.groupValues[1]}\": \"***\""
+        }
+
+    private fun redactContent(text: String): Pair<String, List<String>> {
+        if (text.isBlank()) return text to emptyList()
+        val paths = ArrayList<String>()
+        return try {
+            val trimmed = text.trimStart()
+            val root: Any = if (trimmed.startsWith("[")) JSONArray(text) else JSONObject(text)
+            redactJson(root, "", paths).toString() to paths
+        } catch (e: Exception) {
+            redactRaw(text, paths) to paths
+        }
+    }
+
+    private fun runtimeSummary(raw: String): JSONObject = runCatching {
+        val root = JSONObject(raw)
+        val outbounds = JSONArray()
+        root.optJSONArray("outbounds")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { o ->
+                    outbounds.put(JSONObject().put("tag", o.optString("tag")).put("type", o.optString("type")))
+                }
+            }
+        }
+        val dnsTags = JSONArray()
+        val dns = root.optJSONObject("dns")
+        dns?.optJSONArray("servers")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.optString("tag")?.let { dnsTags.put(it) }
+            }
+        }
+        val rules = root.optJSONObject("route")?.optJSONArray("rules")?.length() ?: 0
+        JSONObject()
+            .put("outbounds", outbounds)
+            .put("dnsServers", dnsTags)
+            .put("dnsFinal", dns?.optString("final") ?: "")
+            .put("ruleCount", rules)
+    }.getOrElse { JSONObject().put("error", it.message ?: it.javaClass.simpleName) }
 
     fun handle(body: String): String {
         val request = try {
@@ -123,7 +270,7 @@ object McpTools {
         "current_network" -> currentNetwork()
         "rollback_profile" -> rollbackProfile(args)
         "diagnose" -> diagnose(args)
-        "profiles" -> profiles()
+        "profiles" -> profiles(args)
         "get_profile" -> getProfile(args)
         "runtime_config" -> runtimeConfig(args)
         "update_profile" -> updateProfile(args)
@@ -156,18 +303,26 @@ object McpTools {
             .put("uplinkTotal", status?.uplinkTotal ?: 0L)
             .put("downlinkTotal", status?.downlinkTotal ?: 0L)
             .put("selectedProfile", runBlocking { Settings.selectedProfile })
+            .put("verdict", verdict())
+            .put("runId", McpState.runId)
+            .put("runStartedAt", McpState.runStartedAt)
     }
 
     private fun outbounds(): JSONObject {
+        val now = System.currentTimeMillis()
         val groups = JSONArray()
         for (group in McpState.groups) {
             val items = JSONArray()
             for (item in group.items) {
+                val age = if (item.lastTestAt > 0) (now - item.lastTestAt).coerceAtLeast(0) else 0L
                 items.put(
                     JSONObject()
                         .put("tag", item.tag)
                         .put("type", item.type)
-                        .put("urlTestDelay", item.urlTestDelay),
+                        .put("urlTestDelay", item.urlTestDelay)
+                        .put("lastTestAt", item.lastTestAt)
+                        .put("ageSeconds", age / 1000)
+                        .put("stale", item.urlTestDelay > 0 && item.lastTestAt > 0 && now - item.lastTestAt > STALE_MS),
                 )
             }
             groups.put(
@@ -179,6 +334,7 @@ object McpTools {
             )
         }
         return JSONObject().put("groups", groups).put("count", groups.length())
+            .put("staleThresholdMs", STALE_MS)
     }
 
     private fun connections(args: JSONObject): JSONObject {
@@ -214,6 +370,7 @@ object McpTools {
     private fun logs(args: JSONObject): JSONObject {
         val limit = args.optInt("limit", 100).coerceIn(1, 1000)
         val since = args.optLong("since", 0L)
+        val sinceMs = args.optLong("since_ms", 0L)
         val minLevel = when (args.optString("level").lowercase()) {
             "trace" -> 6
             "debug" -> 5
@@ -223,12 +380,23 @@ object McpTools {
             else -> 4
         }
         val grep = args.optString("grep").trim()
+        val now = System.currentTimeMillis()
         val items = JSONArray()
         var seen = 0
         val snapshot = McpState.snapshotLogs(3000, minLevel, since)
         for (entry in snapshot.asReversed()) {
+            if (sinceMs > 0 && entry.ts <= sinceMs) continue
             if (grep.isNotEmpty() && !entry.message.contains(grep, ignoreCase = true)) continue
-            items.put(JSONObject().put("seq", entry.seq).put("level", entry.level).put("message", entry.message))
+            items.put(
+                JSONObject()
+                    .put("seq", entry.seq)
+                    .put("ts", entry.ts)
+                    .put("ageSeconds", (now - entry.ts).coerceAtLeast(0) / 1000)
+                    .put("level", entry.level)
+                    .put("runId", entry.runId)
+                    .put("currentRun", entry.runId == McpState.runId)
+                    .put("message", entry.message),
+            )
             seen++
             if (seen >= limit) break
         }
@@ -237,36 +405,68 @@ object McpTools {
         return JSONObject()
             .put("count", ordered.length())
             .put("cursor", McpState.lastLogSeq())
+            .put("runId", McpState.runId)
+            .put("runStartedAt", McpState.runStartedAt)
             .put("items", ordered)
     }
 
-    private fun profiles(): JSONObject {
+    private fun profiles(args: JSONObject): JSONObject {
+        val includeSecrets = args.optBoolean("includeSecrets", false)
         val selected = runBlocking { Settings.selectedProfile }
         val list = runBlocking { ProfileManager.list() }
         val items = JSONArray()
+        val redactedFields = JSONArray()
+        var index = 0
         for (profile in list) {
+            var remote = profile.typed.remoteURL
+            if (!includeSecrets && remote.isNotEmpty()) {
+                val masked = redactUrl(remote)
+                if (masked != remote) {
+                    redactedFields.put("items[$index].remoteURL")
+                    remote = masked
+                }
+            }
             items.put(
                 JSONObject()
                     .put("id", profile.id)
                     .put("name", profile.name)
                     .put("type", profile.typed.type.name)
-                    .put("remoteURL", profile.typed.remoteURL)
+                    .put("remoteURL", remote)
                     .put("lastUpdated", profile.typed.lastUpdated.time)
                     .put("selected", profile.id == selected),
             )
+            index++
         }
-        return JSONObject().put("selected", selected).put("count", items.length()).put("items", items)
+        return JSONObject()
+            .put("selected", selected)
+            .put("count", items.length())
+            .put("redacted", !includeSecrets && redactedFields.length() > 0)
+            .put("redactedFields", redactedFields)
+            .put("items", items)
     }
 
     private fun runtimeConfig(args: JSONObject): JSONObject {
         val maxChars = args.optInt("maxChars", 20_000).coerceIn(1000, 200_000)
-        val content = McpState.runtimeConfig ?: ""
-        return JSONObject()
+        val includeSecrets = args.optBoolean("includeSecrets", false)
+        val summary = args.optBoolean("summary", false)
+        val raw = McpState.runtimeConfig ?: ""
+        var content = raw
+        val redactedFields = JSONArray()
+        if (!includeSecrets && content.isNotEmpty()) {
+            val (clean, paths) = redactContent(content)
+            content = clean
+            paths.forEach { redactedFields.put(it) }
+        }
+        val result = JSONObject()
             .put("available", content.isNotEmpty())
             .put("error", McpState.runtimeConfigError ?: JSONObject.NULL)
-            .put("size", content.length)
+            .put("size", raw.length)
             .put("truncated", content.length > maxChars)
-            .put("content", content.take(maxChars))
+            .put("redacted", !includeSecrets && redactedFields.length() > 0)
+            .put("redactedFields", redactedFields)
+        if (summary) result.put("summary", runtimeSummary(raw))
+        else result.put("content", content.take(maxChars))
+        return result
     }
 
     private fun getProfile(args: JSONObject): JSONObject {
@@ -277,14 +477,24 @@ object McpTools {
             "profile path is not allowed"
         }
         val file = File(profile.typed.path)
-        val content = if (file.exists()) file.readText() else ""
+        val raw = if (file.exists()) file.readText() else ""
         val maxChars = args.optInt("maxChars", 20_000).coerceIn(1000, 200_000)
+        val includeSecrets = args.optBoolean("includeSecrets", false)
+        var content = raw
+        val redactedFields = JSONArray()
+        if (!includeSecrets && content.isNotEmpty()) {
+            val (clean, paths) = redactContent(content)
+            content = clean
+            paths.forEach { redactedFields.put(it) }
+        }
         return JSONObject()
             .put("id", profile.id)
             .put("name", profile.name)
             .put("path", profile.typed.path)
-            .put("size", content.length)
+            .put("size", raw.length)
             .put("truncated", content.length > maxChars)
+            .put("redacted", !includeSecrets && redactedFields.length() > 0)
+            .put("redactedFields", redactedFields)
             .put("content", content.take(maxChars))
     }
 
@@ -530,9 +740,24 @@ object McpTools {
                     .put("error", error ?: JSONObject.NULL),
             )
         }
+        var failed = 0
+        for (i in 0 until results.length()) {
+            if (results.optJSONObject(i)?.optBoolean("ok", true) == false) failed++
+        }
+        McpState.recordDiagnose(failed == 0, failed)
+        val now = System.currentTimeMillis()
         val errors = JSONArray()
+        val previousErrors = JSONArray()
         for (entry in McpState.snapshotLogs(40, 3).asReversed()) {
-            errors.put(JSONObject().put("seq", entry.seq).put("level", entry.level).put("message", entry.message))
+            val item = JSONObject()
+                .put("seq", entry.seq)
+                .put("ts", entry.ts)
+                .put("ageSeconds", (now - entry.ts).coerceAtLeast(0) / 1000)
+                .put("level", entry.level)
+                .put("message", entry.message)
+                .put("runId", entry.runId)
+                .put("currentRun", entry.runId == McpState.runId)
+            if (entry.runId == McpState.runId) errors.put(item) else previousErrors.put(item)
         }
         var dnsFinal: Any = JSONObject.NULL
         var dnsServerTags = JSONArray()
@@ -553,7 +778,9 @@ object McpTools {
             .put("dnsFinal", dnsFinal)
             .put("dnsServerTags", dnsServerTags)
             .put("resolved", results)
+            .put("runId", McpState.runId)
             .put("recentWarnings", errors)
+            .put("previousWarnings", previousErrors)
     }
 
     private fun device(): JSONObject {
@@ -688,7 +915,7 @@ object McpTools {
     private fun toolList(): JSONArray = JSONArray()
         .put(tool("status", "Running state of the VPN core: connected, core version, live traffic, clash mode, selected profile.", schema()))
         .put(tool("health", "Cheap liveness probe: ok flag, server name, core version and connected state.", schema()))
-        .put(tool("outbounds", "All outbound groups (selectors, url-test) with their items and last measured delay.", schema()))
+        .put(tool("outbounds", "All outbound groups (selectors, url-test) with items, last measured delay, lastTestAt/ageSeconds and a stale flag.", schema()))
         .put(
             tool(
                 "connections",
@@ -706,24 +933,35 @@ object McpTools {
                     .let { param(it, "limit", "integer", "Maximum lines (1-500).", 100) }
                     .let { param(it, "level", "string", "Minimum level: debug, info, warn, error.", "info") }
                     .let { param(it, "grep", "string", "Only return lines containing this text (case-insensitive).") }
-                    .let { param(it, "since", "integer", "Only return lines with a seq greater than this cursor.") },
+                    .let { param(it, "since", "integer", "Only return lines with a seq greater than this cursor.") }
+                    .let { param(it, "since_ms", "integer", "Only return lines received after this unix-ms timestamp.") },
             ),
         )
-        .put(tool("profiles", "Configuration profiles with type, subscription URL and which one is selected.", schema()))
+        .put(
+            tool(
+                "profiles",
+                "Configuration profiles with type, subscription URL (credentials redacted by default) and which one is selected.",
+                schema().let { param(it, "includeSecrets", "boolean", "Return subscription URLs untruncated/unredacted.", false) },
+            ),
+        )
         .put(
             tool(
                 "get_profile",
-                "Read the raw JSON of one profile (truncated to maxChars).",
+                "Read the JSON of one profile (truncated to maxChars). Secrets are redacted by default.",
                 schema("id")
                     .let { param(it, "id", "integer", "Profile id from the profiles tool.") }
-                    .let { param(it, "maxChars", "integer", "Maximum characters to return.", 20000) },
+                    .let { param(it, "maxChars", "integer", "Maximum characters to return.", 20000) }
+                    .let { param(it, "includeSecrets", "boolean", "Return credentials unredacted.", false) },
             ),
         )
         .put(
             tool(
                 "runtime_config",
-                "The config actually handed to the core, including SSID and gateway DNS injection.",
-                schema().let { param(it, "maxChars", "integer", "Maximum characters to return.", 20000) },
+                "The config actually handed to the core, including SSID and gateway DNS injection. Secrets are redacted by default.",
+                schema()
+                    .let { param(it, "maxChars", "integer", "Maximum characters to return.", 20000) }
+                    .let { param(it, "summary", "boolean", "Return only outbound tags, DNS servers and rule count.", false) }
+                    .let { param(it, "includeSecrets", "boolean", "Return credentials unredacted.", false) },
             ),
         )
         .put(
