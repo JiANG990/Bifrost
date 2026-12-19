@@ -500,15 +500,9 @@ object McpTools {
 
     // ---- write tools ------------------------------------------------------
 
-    /** Runs [block] on a fresh standalone client, always releasing the Go object. */
-    private inline fun <T> withStandaloneClient(block: (io.nekohasekai.libbox.CommandClient) -> T): T {
-        val client = CommandTarget.standaloneClient()
-        return try {
-            block(client)
-        } finally {
-            runCatching { client.disconnect() }
-        }
-    }
+    /** Runs [block] on a standalone client, reusing a remote one if configured. */
+    private inline fun <T> withStandaloneClient(block: (io.nekohasekai.libbox.CommandClient) -> T): T =
+        CommandTarget.useStandaloneClient(block)
 
     private fun selectOutbound(args: JSONObject): JSONObject {
         val group = args.optString("group")

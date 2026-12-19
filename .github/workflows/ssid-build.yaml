@@ -126,7 +126,15 @@ jobs:
           echo "$PWD/kotlinc/bin" >> "$GITHUB_PATH"
           echo "KOTLIN_HOME=$PWD/kotlinc" >> "$GITHUB_ENV"
 
+      - name: Cache libbox
+        id: cache-libbox
+        uses: actions/cache@v4
+        with:
+          path: build/ffi
+          key: libbox-${{ env.SB_TAG }}-${{ runner.os }}
+
       - name: Build libbox AAR
+        if: steps.cache-libbox.outputs.cache-hit != 'true'
         working-directory: sing-box
         env:
           GOTOOLCHAIN: local
@@ -134,8 +142,11 @@ jobs:
         run: |
           go tool sing-ffi build experimental/libbox/ffi.json --platform android \
             --set "VERSION=${SB_TAG#v}" --set "OUT=${GITHUB_WORKSPACE}/build/ffi"
-          mkdir -p "$GITHUB_WORKSPACE/app/libs"
-          cp "$GITHUB_WORKSPACE/build/ffi/libbox.aar" "$GITHUB_WORKSPACE/build/ffi/libbox-legacy.aar" "$GITHUB_WORKSPACE/app/libs/"
+
+      - name: Install libbox into app
+        run: |
+          mkdir -p app/libs
+          cp build/ffi/libbox.aar build/ffi/libbox-legacy.aar app/libs/
 
       - name: Restore keystore
         env:
