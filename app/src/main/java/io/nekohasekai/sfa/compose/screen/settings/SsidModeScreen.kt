@@ -40,7 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.newStandaloneCommandClient
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
@@ -283,6 +283,6 @@ private fun modeLabel(mode: String): String = when (mode) {
 }
 
 private fun reloadIfRunning(): String? =
-    runCatching { Libbox.newStandaloneCommandClient().serviceReload() }
+    runCatching { checkNotNull(newStandaloneCommandClient()).use { it.serviceReload() } }
         .exceptionOrNull()
         ?.let { it.message ?: it.javaClass.simpleName }

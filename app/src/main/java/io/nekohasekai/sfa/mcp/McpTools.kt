@@ -1,6 +1,6 @@
 package io.nekohasekai.sfa.mcp
 
-import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.version
 import io.nekohasekai.libbox.LogEntry
 import io.nekohasekai.sfa.bg.BoxService
 import io.nekohasekai.sfa.database.ProfileManager
@@ -49,7 +49,7 @@ object McpTools {
     fun health(): String = JSONObject()
         .put("ok", true)
         .put("server", SERVER_NAME)
-        .put("core", Libbox.version())
+        .put("core", version())
         .put("connected", McpState.connected)
         .put("verdict", verdict())
         .put("runId", McpState.runId)
@@ -296,7 +296,7 @@ object McpTools {
         val status = McpState.status
         return JSONObject()
             .put("connected", McpState.connected)
-            .put("coreVersion", Libbox.version())
+            .put("coreVersion", version())
             .put("clashMode", McpState.clashMode)
             .put("uplink", status?.uplink ?: 0L)
             .put("downlink", status?.downlink ?: 0L)
@@ -792,7 +792,7 @@ object McpTools {
             .put("sdkInt", android.os.Build.VERSION.SDK_INT)
             .put("brand", android.os.Build.BRAND)
             .put("model", android.os.Build.MODEL)
-            .put("coreVersion", Libbox.version())
+            .put("coreVersion", version())
             .put("connected", McpState.connected)
             .put("mcpPort", Settings.mcpServerPort)
             .put("mcpAllowLan", Settings.mcpServerAllowLan)

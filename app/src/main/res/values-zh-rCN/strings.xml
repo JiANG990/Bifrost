@@ -36,7 +36,6 @@
     <string name="update">更新</string>
     <string name="read_more">阅读更多</string>
     <string name="no_thanks">不，谢谢</string>
-    <string name="options">选项</string>
     <string name="more_options">更多选项</string>
 
     <!-- Common States -->
@@ -55,7 +54,7 @@
     <string name="title_settings">设置</string>
     <string name="title_app_settings">应用</string>
     <string name="title_new_profile">新建配置</string>
-    <string name="title_edit_profile">编辑配置文件</string>
+    <string name="title_edit_profile">编辑配置</string>
     <string name="title_edit_configuration">编辑配置</string>
     <string name="title_groups">组</string>
     <string name="title_debug">调试</string>
@@ -135,7 +134,7 @@
     <string name="add_profile">添加配置文件</string>
     <string name="update_profile">更新配置文件</string>
     <string name="import_remote_profile">导入远程配置</string>
-    <string name="import_remote_profile_message">您确定要导入远程配置文件 %1$s 吗？您将连接到 %2$s 来下载配置。</string>
+    <string name="import_remote_profile_message">确定要导入远程配置文件 %1$s 吗？你将连接到 %2$s 下载配置。</string>
     <string name="import_from_file_description">从本地文件导入配置</string>
     <string name="scan_qr_code_description">扫描配置二维码</string>
     <string name="create_new_profile_description">从头创建新配置文件</string>
@@ -143,7 +142,6 @@
     <string name="profile_name">名称</string>
     <string name="profile_type">类型</string>
     <string name="profile_source">源</string>
-    <string name="profile_url" translatable="false">URL</string>
     <string name="profile_import_file">导入文件</string>
     <string name="profile_create">创建</string>
     <string name="profile_share_url">通过二维码分享 URL</string>
@@ -173,9 +171,9 @@
     <string name="save_content_json">保存配置 JSON 文件</string>
     <string name="share_content_json">分享配置 JSON 文件</string>
     <string name="unsaved_changes">未保存的更改</string>
-    <string name="unsaved_changes_message">您有未保存的更改。要放弃它们吗？</string>
+    <string name="unsaved_changes_message">你有未保存的更改。要放弃这些更改吗？</string>
     <string name="import_profile_confirm_title">导入配置</string>
-    <string name="import_profile_confirm_message">导入配置「%s」？</string>
+    <string name="import_profile_confirm_message">导入配置“%s”？</string>
     <string name="import_action">导入</string>
 
     <!-- Groups -->
@@ -212,8 +210,8 @@
     <string name="notification_settings">通知</string>
     <string name="enable_notification">启用通知</string>
     <string name="dynamic_notification">在通知中显示实时网速</string>
-    <string name="disable_notification_description">由于 Android 限制，您需要先授权通知权限，然后前往系统设置中关闭通知类别。</string>
-    <string name="disable_notification_description_legacy">由于 Android 限制，您需要先授权通知权限，然后前往应用信息中关闭通知。</string>
+    <string name="disable_notification_description">由于 Android 限制，你需要先授予通知权限，然后前往系统设置关闭通知类别。</string>
+    <string name="disable_notification_description_legacy">由于 Android 限制，你需要先授予通知权限，然后前往应用信息关闭通知。</string>
     <string name="allow_bypass">允许绕过 VPN</string>
     <string name="allow_bypass_description">启用后，应用可以绕过此 VPN 连接，直接使用底层网络。</string>
     <string name="android_documentation">Android 文档</string>
@@ -226,7 +224,7 @@
     <string name="per_app_proxy">分应用代理</string>
     <string name="per_app_proxy_mode">代理模式</string>
     <string name="per_app_proxy_mode_include">白名单</string>
-    <string name="per_app_proxy_mode_include_description">仅允许选定的应用程序通过 VPN</string>
+    <string name="per_app_proxy_mode_include_description">仅允许选定的应用通过 VPN</string>
     <string name="per_app_proxy_mode_exclude">黑名单</string>
     <string name="per_app_proxy_mode_exclude_description">选定的应用将从 VPN 中排除</string>
     <string name="per_app_proxy_action_copy">复制</string>
@@ -245,14 +243,14 @@
     <string name="per_app_proxy_hide_disabled_apps">隐藏禁用应用</string>
     <string name="per_app_proxy_select">选择</string>
     <string name="per_app_proxy_select_all">全选</string>
-    <string name="per_app_proxy_select_none">全不选</string>
+    <string name="per_app_proxy_select_none">取消全选</string>
     <string name="per_app_proxy_backup">备份</string>
     <string name="per_app_proxy_import">从剪贴板导入</string>
     <string name="per_app_proxy_export">导出到剪贴板</string>
     <string name="per_app_proxy_scan">扫描</string>
     <string name="per_app_proxy_scan_china_apps">中国应用</string>
     <string name="per_app_proxy_manage">管理</string>
-    <string name="content_description_app_icon">应用图标</string>
+    <string name="content_description_app_icon">App 图标</string>
     <string name="per_app_proxy_managed_mode">托管模式</string>
     <string name="per_app_proxy_managed_mode_description">自动排除中国应用</string>
     <string name="per_app_proxy_package_query_mode">模式</string>
@@ -262,13 +260,13 @@
 
     <!-- Permissions -->
     <string name="background_permission">后台权限</string>
-    <string name="background_permission_description">申请必要的权限以使 VPN 正常运行。\n\n如果您使用的是中国公司生产的设备，授予权限后此卡片可能仍会显示。</string>
+    <string name="background_permission_description">申请必要的权限以使 VPN 正常运行。\n\n如果你使用的是中国公司生产的设备，授予权限后此卡片可能不会消失。</string>
     <string name="request_background_permission">忽略电池优化</string>
     <string name="location_permission_title">位置权限</string>
     <string name="location_permission_description">您的配置文件包含 &lt;strong&gt;&lt;tt&gt;wifi_ssid&lt;/tt&gt; 或 &lt;tt&gt;wifi_bssid&lt;/tt&gt; 路由规则&lt;/strong&gt;。为了使它们正常工作，Bifrost 在&lt;strong&gt;后台&lt;/strong&gt;使用&lt;strong&gt;位置&lt;/strong&gt;权限来获取有关所连接 Wi-Fi 网络的信息。该信息将&lt;strong&gt;仅用于路由目的&lt;/strong&gt;。</string>
     <string name="location_permission_background_description">在 Android 10 及更高版本中，需要&lt;strong&gt;后台位置&lt;/strong&gt;权限。选择&lt;strong&gt;始终允许&lt;/strong&gt;以授予权限。</string>
     <string name="local_network_permission_title">局域网权限</string>
-    <string name="local_network_permission_description">Android 17 及更高版本要求局域网权限才能访问你的 Wi-Fi 或以太网网络。Android 会以“附近的设备”权限的形式请求。</string>
+    <string name="local_network_permission_description">Android 17 及更高版本需要局域网权限才能访问你的 Wi-Fi 或以太网网络。Android 会以“附近的设备”权限的名义请求该权限。</string>
     <string name="notification_permission_title">通知权限</string>
     <string name="notification_permission_required_description">Bifrost 无法在没有发送通知权限的情况下显示实时网速。请授予权限或禁用实时网速通知后再启动服务。</string>
     <string name="root_access_required">需要 Root 权限</string>
@@ -300,7 +298,6 @@
     <string name="fdroid_mirror_testing">测试中…</string>
     <string name="fdroid_mirror_latency">%d ms</string>
     <string name="fdroid_mirror_failed">失败</string>
-    <string name="fdroid_mirror_untested">—</string>
     <string name="fdroid_mirror_add">添加镜像</string>
     <string name="fdroid_mirror_name_hint">名称</string>
     <string name="fdroid_mirror_url_hint">URL</string>
@@ -369,7 +366,7 @@
     <string name="error_start_service">启动服务</string>
     <string name="error_deprecated_warning">弃用警告</string>
     <string name="error_deprecated_documentation">文档</string>
-    <string name="file_manager_missing">您的设备缺少 Android 标准文件选择器，请安装一个，例如 Material Files。</string>
+    <string name="file_manager_missing">你的设备缺少 Android 标准文件选择器，请安装一个，例如 Material Files。</string>
     <string name="no_file_manager">未找到文件管理器</string>
 
     <!-- Failed Operations -->
@@ -394,11 +391,11 @@
 
     <!-- Scanning -->
     <string name="profile_add_scan_use_front_camera">前置摄像头</string>
-    <string name="profile_add_scan_use_vendor_analyzer">使用 MLKit 扫描</string>
+    <string name="profile_add_scan_use_vendor_analyzer">MLKit 分析器</string>
     <string name="profile_add_scan_enable_torch">手电筒</string>
     <string name="message_scanning">扫描中…</string>
     <string name="message_scan_app_no_apps_found">未找到匹配的应用</string>
-    <string name="message_scan_app_found">找到以下应用程序，请选择您想要的操作。</string>
+    <string name="message_scan_app_found">找到以下应用，请选择要执行的操作。</string>
 
     <!-- Icon Selection -->
     <string name="icon">图标</string>
@@ -406,7 +403,7 @@
         <item quantity="other">%d 个图标</item>
     </plurals>
     <string name="no_icons_found">未找到图标</string>
-    <string name="no_icons_match">没有匹配 \"%s\" 的图标</string>
+    <string name="no_icons_match">没有匹配“%s”的图标</string>
     <string name="profile_icon">配置文件图标</string>
     <string name="select_icon">选择图标</string>
     <string name="select_profile_icon">选择配置文件图标</string>
@@ -463,7 +460,7 @@
     <string name="network_quality_confidence_medium">置信度中</string>
     <string name="network_quality_confidence_low">置信度低</string>
     <string name="network_quality_metered_title">按流量计费连接</string>
-    <string name="network_quality_metered_message">您正在使用按流量计费的连接。此测试将消耗大量数据。</string>
+    <string name="network_quality_metered_message">你正在使用按流量计费的连接。此测试将消耗大量数据。</string>
     <string name="network_quality_metered_continue">继续</string>
     <string name="tool_configuration">配置</string>
     <string name="tool_results">结果</string>
@@ -472,7 +469,6 @@
 
     <!-- STUN Test -->
     <!-- Tailscale -->
-    <string name="tailscale_endpoints">端点</string>
     <string name="title_services">服务</string>
 
     <string name="tailscale_status">状态</string>
@@ -483,6 +479,7 @@
     <string name="tailscale_open_auth_url_qr_code">显示认证链接二维码</string>
     <string name="tailscale_this_device">此设备</string>
     <string name="tailscale_logout">登出</string>
+    <string name="tailscale_reauthenticate">重新认证</string>
     <string name="tailscale_connected">已连接</string>
     <string name="tailscale_not_connected">未连接</string>
     <string name="tailscale_addresses">Tailscale 地址</string>
@@ -491,7 +488,7 @@
     <string name="tailscale_exit_node">出口节点</string>
     <string name="tailscale_active">活跃</string>
     <string name="tailscale_ping">Ping</string>
-    <string name="tailscale_ping_start">启动</string>
+    <string name="tailscale_ping_start">开始</string>
     <string name="tailscale_ping_stop">停止</string>
     <string name="tailscale_ping_direct">直接连接</string>
     <string name="tailscale_ping_derp">DERP 中继连接</string>
@@ -532,7 +529,7 @@
     <string name="tailscale_terminal_light_theme">浅色主题</string>
     <string name="tailscale_terminal_dark_theme">深色主题</string>
     <string name="tailscale_terminal_font_config">字体</string>
-    <string name="tailscale_terminal_font">字体系列</string>
+    <string name="tailscale_terminal_font">字体</string>
     <string name="tailscale_terminal_font_size">字号</string>
     <string name="tailscale_terminal_font_system">系统字体</string>
     <string name="tailscale_terminal_font_imported">已导入的字体</string>
@@ -566,34 +563,31 @@
     <string name="report_section_reports">报告</string>
     <string name="report_section_files">文件</string>
     <string name="report_delete_all">全部删除</string>
-    <string name="report_delete">删除</string>
     <string name="report_share">分享</string>
-    <string name="report_share_with_config">附带配置分享</string>
     <string name="report_with_config">附带配置</string>
     <string name="report_with_log">附带日志</string>
     <string name="report_share_privacy_warning">日志和配置文件可能包含隐私内容，不应该被公开发布。</string>
     <string name="report_share_privacy_warning_config">配置文件可能包含隐私内容，不应该被公开发布。</string>
-    <string name="report_with_age_encryption">使用 age 加密给 Project S</string>
+    <string name="report_with_age_encryption">使用 age 为 Project S 加密</string>
     <string name="report_age_encryption_description">[age](https://github.com/filosottile/age) 是一个现代且安全的非对称加密工具。启用后，zip 文件将通过本项目的公钥加密，以便在 GitHub issues 等公共场合发布。</string>
     <string name="report_metadata">元数据</string>
     <string name="report_configuration">配置</string>
-    <string name="report_origin_local">本地</string>
     <string name="service_not_started">服务未启动</string>
     <string name="service_reload_required">需要重载服务以应用更改</string>
     <string name="service_restart_required">需要重启服务以应用更改</string>
 
     <!-- Crash Report -->
     <string name="crash_report">崩溃报告</string>
-    <string name="crash_report_go_log">Go Crash Log</string>
-    <string name="crash_report_jvm_log">JVM Crash Log</string>
-    <string name="crash_report_description">当遇到崩溃时，您将会收到报告。</string>
+    <string name="crash_report_go_log">Go 崩溃日志</string>
+    <string name="crash_report_jvm_log">JVM 崩溃日志</string>
+    <string name="crash_report_description">发生崩溃时，你将收到报告。</string>
 
     <!-- OOM Report -->
     <string name="oom_report">内存不足报告</string>
-    <string name="oom_report_description">启用内存限制后，当服务内存超出限制时，您将会收到报告。您也可以手动触发收集报告。</string>
+    <string name="oom_report_description">启用内存限制后，当服务内存超出限制时，你将收到报告。你也可以手动触发报告收集。</string>
     <string name="oom_report_fetch">获取内存报告</string>
     <string name="oom_report_enable_memory_limit">启用内存限制</string>
-    <string name="oom_report_enable_memory_limit_description">为服务提供软内存限制。服务将采取多种措施，尽量将内存保持在此限制内。</string>
+    <string name="oom_report_enable_memory_limit_description">为服务设置软内存限制。服务将采取多种措施，尽量将内存保持在此限制内。</string>
     <string name="oom_report_memory_limit">内存限制</string>
     <string name="oom_report_kill_connections">终止连接</string>
     <string name="oom_report_kill_connections_description">当服务内存超出限制时，终止所有连接以释放内存。</string>
@@ -646,7 +640,6 @@
 
     <!-- Remote Control -->
     <string name="remote_control">远程控制</string>
-    <string name="remote_servers">服务器</string>
     <string name="remote_no_servers">无服务器</string>
     <string name="remote_new_server">新建服务器</string>
     <string name="remote_edit_server">编辑服务器</string>
@@ -690,6 +683,7 @@
     <plurals name="usbip_notification_text">
         <item quantity="other">正在共享 %1$d 个 USB 设备</item>
     </plurals>
+    <string name="endpoints">端点</string>
     <string name="endpoint_status">状态</string>
     <string name="endpoint_state">状态</string>
     <string name="endpoint_authentication">认证</string>
@@ -700,18 +694,16 @@
     <string name="endpoint_cipher">加密算法</string>
     <string name="endpoint_flavor">协议类型</string>
     <string name="endpoint_transport">传输</string>
+    <string name="endpoint_local_address">本地地址</string>
+    <string name="endpoint_remote_address">远程地址</string>
     <string name="endpoint_connected">已连接</string>
     <string name="endpoint_username">用户名</string>
-    <string name="endpoint_password">密码</string>
-    <string name="endpoint_response">响应</string>
     <string name="endpoint_submit">提交</string>
     <string name="endpoint_continue">继续</string>
     <string name="endpoint_verifying">正在验证</string>
-    <string name="endpoint_globalprotect_sso_unsupported_android">Android 不支持 GlobalProtect SAML 浏览器认证。</string>
     <string name="endpoint_browser_cookie_missing">浏览器认证已完成，但未取得所需的 VPN Cookie。</string>
     <string name="endpoint_browser_navigation_failed">浏览器导航失败：%1$s</string>
-    <string name="endpoint_browser_too_many_windows">认证页面打开了过多浏览器窗口。</string>
-    <string name="endpoint_browser_profile_unavailable">此设备无法使用浏览器认证。</string>
+    <string name="endpoint_browser_unavailable">此设备无法使用浏览器认证。</string>
 
     <!-- Taildrop -->
     <plurals name="taildrop_file_count">

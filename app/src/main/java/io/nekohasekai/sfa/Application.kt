@@ -6,14 +6,15 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.getSystemService
-import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.SetupOptions
+import io.nekohasekai.libbox.setup
 import io.nekohasekai.sfa.bg.AppChangeReceiver
 import io.nekohasekai.sfa.bg.CrashReportManager
 import io.nekohasekai.sfa.bg.OOMReportManager
@@ -23,11 +24,12 @@ import io.nekohasekai.sfa.compose.screen.tools.TaildropFiles
 import io.nekohasekai.sfa.constant.Bugs
 import io.nekohasekai.sfa.database.Settings
 import io.nekohasekai.sfa.mcp.McpServer
+import io.nekohasekai.sfa.utils.AppLanguage
 import io.nekohasekai.sfa.utils.AppLifecycleObserver
 import io.nekohasekai.sfa.utils.HookModuleUpdateNotifier
 import io.nekohasekai.sfa.utils.HookStatusClient
 import io.nekohasekai.sfa.utils.PrivilegeSettingsClient
-import io.nekohasekai.sfa.vendor.Vendor
+import io.nekohasekai.sfa.vendor.PackageQueryManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -35,7 +37,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
-import java.util.Locale
+import io.nekohasekai.libbox.reloadSetupOptions as libboxReloadSetupOptions
 import io.nekohasekai.sfa.Application as BoxApplication
 
 class Application : Application() {
@@ -52,12 +54,7 @@ class Application : Application() {
         super.onCreate()
         AppLifecycleObserver.register(this)
 
-//        Seq.setContext(this)
-        runCatching {
-            Libbox.setLocale(Locale.getDefault().toLanguageTag())
-        }.onFailure {
-            Log.d("Application", "set locale: ${it.message}")
-        }
+        AppLanguage.applyCoreLocale(this)
 
         filesDir.mkdirs()
         cacheDir.mkdirs()
@@ -71,6 +68,7 @@ class Application : Application() {
             }
             HookStatusClient.register(this@Application)
             PrivilegeSettingsClient.register(this@Application)
+            PackageQueryManager.registerListeners()
             runCatching {
                 setupLibbox()
             }.onFailure {
@@ -81,16 +79,20 @@ class Application : Application() {
             TaildropFiles.cleanCache()
         }
 
-        if (Vendor.isPerAppProxyAvailable()) {
-            registerReceiver(
-                AppChangeReceiver(),
-                IntentFilter().apply {
-                    addAction(Intent.ACTION_PACKAGE_ADDED)
-                    addAction(Intent.ACTION_PACKAGE_REPLACED)
-                    addDataScheme("package")
-                },
-            )
-        }
+        registerReceiver(
+            AppChangeReceiver(),
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            },
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.applyCoreLocale(this, newConfig)
     }
 
     private fun installWorkingDir(): File? {
@@ -107,36 +109,38 @@ class Application : Application() {
     suspend fun setupLibbox() = setupAccess.withLock {
         if (setupCompleted) return@withLock
         val dir = installWorkingDir() ?: error("android: external storage unavailable")
-        Libbox.setup(createSetupOptions(filesDir, dir, cacheDir))
+        setup(createSetupOptions(filesDir, dir, cacheDir))
         setupCompleted = true
     }
 
     fun reloadSetupOptions() {
         val dir = getExternalFilesDir(null) ?: return
-        Libbox.reloadSetupOptions(createSetupOptions(filesDir, dir, cacheDir))
+        libboxReloadSetupOptions(createSetupOptions(filesDir, dir, cacheDir))
     }
 
-    private fun createSetupOptions(baseDir: File, workingDir: File, tempDir: File): SetupOptions = SetupOptions().also {
-        it.basePath = baseDir.path
-        it.workingPath = workingDir.path
-        it.tempPath = tempDir.path
-        it.fixAndroidStack = Bugs.fixAndroidStack
-        it.logMaxLines = 3000
-        it.debug = BuildConfig.DEBUG
-        it.crashReportSource = "Application"
-        it.appVersion = BuildConfig.VERSION_CODE.toString()
-        it.appMarketingVersion = BuildConfig.VERSION_NAME
-        it.oomKillerEnabled = Settings.oomKillerEnabled
-        it.oomKillerDisabled = Settings.oomKillerDisabled
-        it.oomMemoryLimit = Settings.oomMemoryLimitMB.toLong() * 1024L * 1024L
-        it.powerReportEnabled = Settings.powerReportEnabled
-        it.platformMetadata = JSONObject().apply {
+    private fun createSetupOptions(baseDir: File, workingDir: File, tempDir: File): SetupOptions = SetupOptions(
+        basePath = baseDir.path,
+        workingPath = workingDir.path,
+        tempPath = tempDir.path,
+        fixAndroidStack = Bugs.fixAndroidStack,
+        commandServerListenPort = 0,
+        commandServerSecret = "",
+        logMaxLines = 3000,
+        debug = BuildConfig.DEBUG,
+        crashReportSource = "Application",
+        appVersion = BuildConfig.VERSION_CODE.toString(),
+        appMarketingVersion = BuildConfig.VERSION_NAME,
+        oomKillerEnabled = Settings.oomKillerEnabled,
+        oomKillerDisabled = Settings.oomKillerDisabled,
+        oomMemoryLimit = Settings.oomMemoryLimitMB.toLong() * 1024L * 1024L,
+        powerReportEnabled = Settings.powerReportEnabled,
+        platformMetadata = JSONObject().apply {
             put("os", "Android " + Build.VERSION.RELEASE)
             put("sdk", Build.VERSION.SDK_INT)
             put("manufacturer", Build.MANUFACTURER)
             put("model", Build.MODEL)
-        }.toString()
-    }
+        }.toString(),
+    )
 
     companion object {
         lateinit var application: BoxApplication

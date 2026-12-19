@@ -1,23 +1,19 @@
 package io.nekohasekai.sfa.compose.model
 
 import androidx.compose.runtime.Immutable
-import io.nekohasekai.sfa.ktx.toList
 import io.nekohasekai.libbox.Connection as LibboxConnection
 import io.nekohasekai.libbox.ProcessInfo as LibboxProcessInfo
 
 @Immutable
 data class ProcessInfo(val processId: Long, val userId: Int, val userName: String, val processPath: String, val packageNames: List<String>) {
     companion object {
-        fun from(processInfo: LibboxProcessInfo?): ProcessInfo? {
-            if (processInfo == null) return null
-            return ProcessInfo(
-                processId = processInfo.processID,
-                userId = processInfo.userID,
-                userName = processInfo.userName ?: "",
-                processPath = processInfo.processPath ?: "",
-                packageNames = processInfo.packageNames()?.toList() ?: emptyList(),
-            )
-        }
+        fun from(processInfo: LibboxProcessInfo): ProcessInfo = ProcessInfo(
+            processId = processInfo.processID,
+            userId = processInfo.userID,
+            userName = processInfo.userName,
+            processPath = processInfo.processPath,
+            packageNames = processInfo.packageNames,
+        )
     }
 }
 
@@ -49,41 +45,6 @@ data class Connection(
 ) {
     val isActive: Boolean get() = closedAt == null || closedAt == 0L
 
-    fun performSearch(content: String): Boolean {
-        if (content.isBlank()) return true
-        for (item in content.trim().split(" ").filter { it.isNotEmpty() }) {
-            val parts = item.split(":", limit = 2)
-            if (parts.size == 2) {
-                if (!performSearchType(parts[0], parts[1])) return false
-            } else {
-                if (!performSearchPlain(item)) return false
-            }
-        }
-        return true
-    }
-
-    private fun performSearchPlain(content: String): Boolean = destination.contains(content, ignoreCase = true) ||
-        domain.contains(content, ignoreCase = true) ||
-        outbound.contains(content, ignoreCase = true) ||
-        rule.contains(content, ignoreCase = true) ||
-        processInfo?.packageNames?.any { it.contains(content, ignoreCase = true) } == true
-
-    private fun performSearchType(type: String, value: String): Boolean = when (type) {
-        "network" -> network.equals(value, ignoreCase = true)
-        "inbound" -> inbound.contains(value, ignoreCase = true)
-        "inbound.type" -> inboundType.equals(value, ignoreCase = true)
-        "source" -> source.contains(value, ignoreCase = true)
-        "destination" -> destination.contains(value, ignoreCase = true)
-        "outbound" -> outbound.contains(value, ignoreCase = true)
-        "outbound.type" -> outboundType.equals(value, ignoreCase = true)
-        "rule" -> rule.contains(value, ignoreCase = true)
-        "protocol" -> protocolName.equals(value, ignoreCase = true)
-        "user" -> user.contains(value, ignoreCase = true)
-        "package" -> processInfo?.packageNames?.any { it.contains(value, ignoreCase = true) } == true
-        "chain" -> chain.any { it.contains(value, ignoreCase = true) }
-        else -> false
-    }
-
     companion object {
         fun from(connection: LibboxConnection): Connection = Connection(
             id = connection.id,
@@ -94,7 +55,7 @@ data class Connection(
             source = connection.source,
             destination = connection.destination,
             domain = connection.domain,
-            displayDestination = connection.displayDestination(),
+            displayDestination = connection.displayDestination,
             protocolName = connection.protocol,
             user = connection.user,
             fromOutbound = connection.fromOutbound,
@@ -107,8 +68,8 @@ data class Connection(
             rule = connection.rule,
             outbound = connection.outbound,
             outboundType = connection.outboundType,
-            chain = connection.chain().toList(),
-            processInfo = ProcessInfo.from(connection.processInfo),
+            chain = connection.chain,
+            processInfo = if (connection.hasProcessInfo) ProcessInfo.from(connection.processInfo) else null,
         )
     }
 }

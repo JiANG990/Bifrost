@@ -1,11 +1,14 @@
 package io.nekohasekai.sfa.mcp
 
 import io.nekohasekai.libbox.ConnectionEvents
+import io.nekohasekai.libbox.ConnectionSortByDate
+import io.nekohasekai.libbox.ConnectionStateActive
+import io.nekohasekai.libbox.ConnectionStateAll
 import io.nekohasekai.libbox.Connections
+import io.nekohasekai.libbox.newConnections
 import io.nekohasekai.libbox.LogEntry
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.sfa.compose.model.Connection
-import io.nekohasekai.sfa.ktx.toList
 import io.nekohasekai.sfa.utils.CommandClient
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -202,12 +205,16 @@ object McpState : CommandClient.Handler {
     fun lastLogSeq(): Long = synchronized(logsLock) { logSeq }
 
     fun rawConnectionCount(): Int = synchronized(connectionsLock) {
-        connectionStore?.let { runCatching { it.iterator().toList().size }.getOrElse { -2 } } ?: -1
+        connectionStore?.let {
+            runCatching {
+                it.query(ConnectionStateAll.toInt(), ConnectionSortByDate.toInt(), "", 0).items.size
+            }.getOrElse { -2 }
+        } ?: -1
     }
 
     fun snapshotConnections(): List<Connection> = synchronized(connectionsLock) {
         val store = connectionStore ?: return emptyList()
-        store.iterator().toList()
+        store.query(ConnectionStateActive.toInt(), ConnectionSortByDate.toInt(), "", 0).items
             .filter { it.outboundType != "dns" }
             .map { Connection.from(it) }
             .filter { it.isActive }
@@ -229,13 +236,8 @@ object McpState : CommandClient.Handler {
 
     override fun updateGroups(newGroups: MutableList<io.nekohasekai.libbox.OutboundGroup>) {
         groups = newGroups.map { group ->
-            val items = ArrayList<ItemSnapshot>()
-            val iterator = group.items
-            while (iterator.hasNext()) {
-                val item = iterator.next()
-                items.add(
-                    ItemSnapshot(item.tag, item.type, item.urlTestDelay, testStamp(item.tag, item.type, item.urlTestDelay)),
-                )
+            val items = group.items.map { item ->
+                ItemSnapshot(item.tag, item.type, item.urlTestDelay, testStamp(item.tag, item.type, item.urlTestDelay))
             }
             GroupSnapshot(group.tag, group.type, group.selected, items)
         }
@@ -267,7 +269,7 @@ object McpState : CommandClient.Handler {
 
     override fun writeConnectionEvents(events: ConnectionEvents) {
         synchronized(connectionsLock) {
-            val store = connectionStore ?: Connections().also { connectionStore = it }
+            val store = connectionStore ?: checkNotNull(newConnections()).also { connectionStore = it }
             store.applyEvents(events)
         }
     }

@@ -6,7 +6,10 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.core.content.ContextCompat
-import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.CommandClient
+import io.nekohasekai.libbox.GoException
+import io.nekohasekai.libbox.TaildropChunkSize
+import io.nekohasekai.libbox.TaildropOutgoingFile
 import io.nekohasekai.libbox.TaildropSendHandler
 import io.nekohasekai.libbox.TaildropSendOptions
 import io.nekohasekai.libbox.TaildropSendSession
@@ -20,6 +23,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +34,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
 
 class TaildropSendFile(
@@ -159,7 +163,7 @@ object TaildropSendManager {
         @Synchronized
         fun set(newSession: TaildropSendSession) {
             if (closed) {
-                runCatching { newSession.close() }
+                runCatching { newSession.use { it.goClose() } }
                 return
             }
             session = newSession
@@ -170,7 +174,7 @@ object TaildropSendManager {
             closed = true
             val current = session
             session = null
-            runCatching { current?.close() }
+            runCatching { current?.use { it.goClose() } }
         }
     }
 
@@ -181,53 +185,53 @@ object TaildropSendManager {
         peerStableID: String,
         files: List<TaildropSendFile>,
     ) {
+        var client: CommandClient? = null
         try {
-            val options = TaildropSendOptions()
-            options.endpointTag = endpointTag
-            options.peerStableID = peerStableID
-            for (file in files) {
-                options.addFile(file.name, file.size)
-            }
+            client = CommandTarget.ownedStandaloneClient()
             val finish = CompletableDeferred<String>()
-            val session = CommandTarget.standaloneClient().sendTaildropFiles(
-                options,
-                object : TaildropSendHandler {
-                    override fun onProgress(fileIndex: Int, sentBytes: Long) {
-                        updateFile(id, fileIndex) { copy(sentBytes = sentBytes) }
-                    }
+            val options = TaildropSendOptions(
+                endpointTag = endpointTag,
+                peerStableID = peerStableID,
+                files = files.map { TaildropOutgoingFile(it.name, it.size) },
+            )
+            val session = checkNotNull(
+                client.sendTaildropFiles(
+                    options,
+                    object : TaildropSendHandler {
+                        override fun onProgress(fileIndex: Int, sentBytes: Long) {
+                            updateFile(id, fileIndex) { copy(sentBytes = sentBytes) }
+                        }
 
-                    override fun onFileCompleted(fileIndex: Int, sentBytes: Long) {
-                        updateFile(id, fileIndex) { copy(size = sentBytes, sentBytes = sentBytes, completed = true) }
-                    }
+                        override fun onFileCompleted(fileIndex: Int, sentBytes: Long) {
+                            updateFile(id, fileIndex) { copy(size = sentBytes, sentBytes = sentBytes, completed = true) }
+                        }
 
-                    override fun onFinish(errorMessage: String) {
-                        finish.complete(errorMessage)
-                    }
-                },
+                        override fun onFinish(errorMessage: String) {
+                            finish.complete(errorMessage)
+                        }
+                    },
+                ),
             )
             holder.set(session)
 
-            var readFailure: IOException? = null
             try {
                 for (file in files) {
-                    writeFile(session, file.open())
+                    file.open().use { writeFile(session, it) }
                 }
-            } catch (e: IOException) {
-                readFailure = e
-            } catch (_: Exception) {
-            }
-            if (readFailure != null) {
-                holder.close()
-                throw readFailure
+            } catch (e: GoException) {
+                // A failed send returns only after libbox has reported the stream
+                // status through onFinish; nothing was reported if the session was closed.
+                if (!finish.isCompleted) throw e
             }
 
             val errorMessage = finish.await()
             updateSession(id) {
                 copy(finished = true, errorMessage = errorMessage.ifEmpty { null })
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             updateSession(id) {
                 copy(
                     finished = true,
@@ -240,6 +244,7 @@ object TaildropSendManager {
                 holders.remove(id)
             }
             holder.close()
+            client?.use { runCatching { it.disconnect() } }
             for (file in files) {
                 file.close()
             }
@@ -247,7 +252,7 @@ object TaildropSendManager {
     }
 
     private fun writeFile(session: TaildropSendSession, input: InputStream) {
-        val chunkSize = Libbox.TaildropChunkSize.toInt()
+        val chunkSize = TaildropChunkSize.toInt()
         var reachedEnd = false
         while (!reachedEnd) {
             val chunk = ByteArray(chunkSize)

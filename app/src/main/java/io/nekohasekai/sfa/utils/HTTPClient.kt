@@ -1,37 +1,38 @@
 package io.nekohasekai.sfa.utils
 
-import io.nekohasekai.libbox.Libbox
-import io.nekohasekai.sfa.ktx.unwrap
+import io.nekohasekai.libbox.newHTTPClient
+import io.nekohasekai.libbox.version
+import io.nekohasekai.sfa.Application
 import java.io.Closeable
-import java.util.Locale
 
 class HTTPClient : Closeable {
     companion object {
-        val userAgent by lazy {
-            var userAgent = "Bifrost (sing-box "
-            userAgent += Libbox.version()
-            userAgent += "; language "
-            userAgent += Locale.getDefault().toLanguageTag().replace("-", "_")
-            userAgent += ")"
-            userAgent
-        }
+        private val coreVersion by lazy { version() }
+
+        val userAgent: String
+            get() {
+                var userAgent = "Bifrost (sing-box "
+                userAgent += coreVersion
+                userAgent += "; language "
+                userAgent += AppLanguage.primaryLocaleTag(Application.application).replace("-", "_")
+                userAgent += ")"
+                return userAgent
+            }
     }
 
-    private val client = Libbox.newHTTPClient()
+    private val client = checkNotNull(newHTTPClient())
 
     init {
         client.modernTLS()
     }
 
-    fun getString(url: String): String {
-        val request = client.newRequest()
+    fun getString(url: String): String = checkNotNull(client.newRequest()).use { request ->
         request.setUserAgent(userAgent)
         request.setURL(url)
-        val response = request.execute()
-        return response.content.unwrap
+        checkNotNull(request.execute()).use { it.getContent() }
     }
 
     override fun close() {
-        client.close()
+        client.use { it.goClose() }
     }
 }

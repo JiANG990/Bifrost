@@ -3,8 +3,13 @@ package io.nekohasekai.sfa.compose.screen.configuration
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.ProfileContent
+import io.nekohasekai.libbox.ProfileTypeLocal
+import io.nekohasekai.libbox.ProfileTypeRemote
+import io.nekohasekai.libbox.ProfileTypeiCloud
+import io.nekohasekai.libbox.checkConfig
+import io.nekohasekai.libbox.decodeProfileContent
+import io.nekohasekai.libbox.parseRemoteProfileImportLink
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.database.Profile
 import io.nekohasekai.sfa.database.ProfileManager
@@ -60,7 +65,7 @@ class ProfileImportHandler(private val context: Context) {
             // Try to decode as ProfileContent (the old way)
             val content =
                 try {
-                    Libbox.decodeProfileContent(data)
+                    decodeProfileContent(data)
                 } catch (e: Exception) {
                     return@withContext ImportResult.Error(
                         context.getString(R.string.error_decode_profile, e.message),
@@ -88,7 +93,7 @@ class ProfileImportHandler(private val context: Context) {
 
             val content =
                 try {
-                    Libbox.decodeProfileContent(data)
+                    decodeProfileContent(data)
                 } catch (e: Exception) {
                     return@withContext UriParseResult.Error(
                         context.getString(R.string.error_decode_profile, e.message),
@@ -106,7 +111,7 @@ class ProfileImportHandler(private val context: Context) {
             // Check if it's a sing-box remote profile import link
             if (data.startsWith("sing-box://import-remote-profile")) {
                 try {
-                    val profileInfo = Libbox.parseRemoteProfileImportLink(data)
+                    val profileInfo = parseRemoteProfileImportLink(data)
                     return@withContext QRCodeParseResult.RemoteProfile(
                         name = profileInfo.name,
                         host = profileInfo.host,
@@ -132,7 +137,7 @@ class ProfileImportHandler(private val context: Context) {
             // Try to decode as profile content
             val content =
                 try {
-                    Libbox.decodeProfileContent(data.toByteArray())
+                    decodeProfileContent(data.toByteArray())
                 } catch (e: Exception) {
                     return@withContext QRCodeParseResult.Error(
                         context.getString(R.string.error_decode_profile, e.message),
@@ -150,7 +155,7 @@ class ProfileImportHandler(private val context: Context) {
             // Check if it's a sing-box remote profile import link
             if (data.startsWith("sing-box://import-remote-profile")) {
                 try {
-                    val profileInfo = Libbox.parseRemoteProfileImportLink(data)
+                    val profileInfo = parseRemoteProfileImportLink(data)
                     return@withContext importRemoteProfile(profileInfo.name, profileInfo.url)
                 } catch (e: Exception) {
                     return@withContext ImportResult.Error(
@@ -168,7 +173,7 @@ class ProfileImportHandler(private val context: Context) {
                 // Try to decode as profile content
                 val content =
                     try {
-                        Libbox.decodeProfileContent(data.toByteArray())
+                        decodeProfileContent(data.toByteArray())
                     } catch (e: Exception) {
                         return@withContext ImportResult.Error(
                             context.getString(R.string.error_decode_profile, e.message),
@@ -184,7 +189,7 @@ class ProfileImportHandler(private val context: Context) {
     suspend fun parseQRSData(data: ByteArray): QRSParseResult = withContext(Dispatchers.IO) {
         try {
             val content = try {
-                Libbox.decodeProfileContent(data)
+                decodeProfileContent(data)
             } catch (e: Exception) {
                 return@withContext QRSParseResult.Error(
                     context.getString(R.string.error_decode_profile, e.message),
@@ -199,7 +204,7 @@ class ProfileImportHandler(private val context: Context) {
     suspend fun importFromQRSData(data: ByteArray): ImportResult = withContext(Dispatchers.IO) {
         try {
             val content = try {
-                Libbox.decodeProfileContent(data)
+                decodeProfileContent(data)
             } catch (e: Exception) {
                 return@withContext ImportResult.Error(
                     context.getString(R.string.error_decode_profile, e.message),
@@ -217,13 +222,13 @@ class ProfileImportHandler(private val context: Context) {
         profile.userOrder = ProfileManager.nextOrder()
 
         when (content.type) {
-            Libbox.ProfileTypeLocal -> {
+            ProfileTypeLocal -> {
                 typedProfile.type = TypedProfile.Type.Local
             }
-            Libbox.ProfileTypeiCloud -> {
+            ProfileTypeiCloud -> {
                 return ImportResult.Error(context.getString(R.string.icloud_profile_unsupported))
             }
-            Libbox.ProfileTypeRemote -> {
+            ProfileTypeRemote -> {
                 typedProfile.type = TypedProfile.Type.Remote
                 typedProfile.remoteURL = content.remotePath
                 typedProfile.autoUpdate = content.autoUpdate
@@ -325,7 +330,7 @@ class ProfileImportHandler(private val context: Context) {
             // Validate the JSON configuration using sing-box
             try {
                 // Try to check the configuration
-                Libbox.checkConfig(jsonContent)
+                checkConfig(jsonContent)
             } catch (e: Exception) {
                 // Configuration validation failed
                 return ImportResult.Error(

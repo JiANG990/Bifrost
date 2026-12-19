@@ -1,10 +1,5 @@
 package io.nekohasekai.sfa.compose.screen.connections
 
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -28,73 +23,33 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.formatBytes
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.model.Connection
-import io.nekohasekai.sfa.utils.RemoteControlManager
-
-private fun Drawable.toBitmap(): Bitmap {
-    if (this is BitmapDrawable) return bitmap
-    val bitmap = Bitmap.createBitmap(
-        intrinsicWidth.coerceAtLeast(1),
-        intrinsicHeight.coerceAtLeast(1),
-        Bitmap.Config.ARGB_8888,
-    )
-    val canvas = Canvas(bitmap)
-    setBounds(0, 0, canvas.width, canvas.height)
-    draw(canvas)
-    return bitmap
-}
-
-data class AppInfo(val icon: ImageBitmap, val label: String)
-
-@Composable
-private fun rememberAppInfo(packageName: String): AppInfo? {
-    val context = LocalContext.current
-    return remember(packageName) {
-        try {
-            val pm = context.packageManager
-            val appInfo = pm.getApplicationInfo(packageName, 0)
-            AppInfo(
-                icon = appInfo.loadIcon(pm).toBitmap().asImageBitmap(),
-                label = appInfo.loadLabel(pm).toString(),
-            )
-        } catch (e: PackageManager.NameNotFoundException) {
-            null
-        }
-    }
-}
+import io.nekohasekai.sfa.compose.shared.AppIconCache
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ConnectionItem(connection: Connection, onClick: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun ConnectionItem(
+    connection: Connection,
+    iconCache: AppIconCache?,
+    onClick: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var showContextMenu by remember { mutableStateOf(false) }
-    // In remote control mode the reported packages belong to the remote device,
-    // so resolving them against the local package manager would be wrong.
-    val remoteServer by RemoteControlManager.remoteServer.collectAsState()
-    val isRemote = remoteServer != null
-    val packageName =
-        if (isRemote) {
-            null
-        } else {
-            connection.processInfo?.packageNames?.firstOrNull()
-        }
-    val appInfo = packageName?.let { rememberAppInfo(it) }
 
     Box(modifier = modifier) {
         Card(
@@ -112,10 +67,18 @@ fun ConnectionItem(connection: Connection, onClick: () -> Unit, onClose: () -> U
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Column 1: App icon
-                if (!isRemote) {
-                    if (appInfo != null) {
+                if (iconCache != null) {
+                    val packageName = connection.processInfo?.packageNames?.firstOrNull()
+                    var icon by remember(iconCache, packageName) { mutableStateOf(packageName?.let { iconCache[it] }) }
+                    if (packageName != null && icon == null) {
+                        LaunchedEffect(iconCache, packageName) {
+                            icon = iconCache.load(packageName)
+                        }
+                    }
+                    val loadedIcon = icon
+                    if (loadedIcon != null) {
                         Image(
-                            bitmap = appInfo.icon,
+                            bitmap = loadedIcon,
                             contentDescription = null,
                             modifier = Modifier.size(32.dp),
                         )
@@ -172,7 +135,9 @@ fun ConnectionItem(connection: Connection, onClick: () -> Unit, onClose: () -> U
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "↑ ${Libbox.formatBytes(connection.upload)}/s | ${Libbox.formatBytes(connection.uploadTotal)}",
+                            text = remember(connection.upload, connection.uploadTotal) {
+                                "↑ ${formatBytes(connection.upload)}/s | ${formatBytes(connection.uploadTotal)}"
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -190,7 +155,9 @@ fun ConnectionItem(connection: Connection, onClick: () -> Unit, onClose: () -> U
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "↓ ${Libbox.formatBytes(connection.download)}/s | ${Libbox.formatBytes(connection.downloadTotal)}",
+                            text = remember(connection.download, connection.downloadTotal) {
+                                "↓ ${formatBytes(connection.download)}/s | ${formatBytes(connection.downloadTotal)}"
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -5,8 +5,7 @@ import io.nekohasekai.libbox.OutboundGroup
 import io.nekohasekai.sfa.compose.base.BaseViewModel
 import io.nekohasekai.sfa.compose.base.ScreenEvent
 import io.nekohasekai.sfa.compose.model.Group
-import io.nekohasekai.sfa.compose.model.GroupItem
-import io.nekohasekai.sfa.compose.model.toList
+import io.nekohasekai.sfa.compose.model.mergeGroups
 import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.utils.AppLifecycleObserver
 import io.nekohasekai.sfa.utils.CommandClient
@@ -138,7 +137,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
         }
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                CommandTarget.standaloneClient().setGroupExpand(groupTag, newExpanded)
+                CommandTarget.useStandaloneClient { it.setGroupExpand(groupTag, newExpanded) }
             }
         }
     }
@@ -159,7 +158,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
         viewModelScope.launch(Dispatchers.IO) {
             groups.forEach { group ->
                 runCatching {
-                    CommandTarget.standaloneClient().setGroupExpand(group.tag, newExpanded)
+                    CommandTarget.useStandaloneClient { it.setGroupExpand(group.tag, newExpanded) }
                 }
             }
         }
@@ -176,7 +175,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 // Select the new outbound immediately
-                CommandTarget.standaloneClient().selectOutbound(groupTag, itemTag)
+                CommandTarget.useStandaloneClient { it.selectOutbound(groupTag, itemTag) }
 
                 // Update local state and show snackbar
                 withContext(Dispatchers.Main) {
@@ -204,7 +203,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
     fun closeConnections() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                CommandTarget.standaloneClient().closeConnections()
+                CommandTarget.useStandaloneClient { it.closeConnections() }
                 withContext(Dispatchers.Main) {
                     dismissCloseConnectionsSnackbar()
                 }
@@ -226,7 +225,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
     fun urlTest(outboundTag: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                CommandTarget.standaloneClient().urlTest(outboundTag)
+                CommandTarget.useStandaloneClient { it.urlTest(outboundTag) }
             } catch (e: Exception) {
                 sendError(e)
             }
@@ -237,7 +236,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
         updateState { copy(testingGroups = testingGroups + groupTag) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                CommandTarget.standaloneClient().urlTest(groupTag)
+                CommandTarget.useStandaloneClient { it.urlTest(groupTag) }
             } catch (e: Exception) {
                 sendError(e)
             } finally {
@@ -269,12 +268,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
     override fun updateGroups(newGroups: MutableList<OutboundGroup>) {
         viewModelScope.launch(Dispatchers.Default) {
             val currentGroups = uiState.value.groups
-            val currentByTag = currentGroups.associateBy { it.tag }
-            val mergedGroups = newGroups.map { goGroup ->
-                val converted = Group(goGroup)
-                val existing = currentByTag[converted.tag]
-                if (existing == converted) existing else converted
-            }
+            val mergedGroups = newGroups.mergeGroups(currentGroups)
 
             withContext(Dispatchers.Main) {
                 updateState {
@@ -284,7 +278,7 @@ class GroupsViewModel(private val sharedCommandClient: CommandClient? = null) :
                         expandedGroups
                     }
                     copy(
-                        groups = if (mergedGroups == groups) groups else mergedGroups,
+                        groups = mergedGroups,
                         expandedGroups = initialExpandedGroups,
                         isLoading = false,
                     )
