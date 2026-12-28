@@ -779,4 +779,8 @@
     <string name="mcp_allow_lan">Allow LAN access</string>
     <string name="mcp_allow_lan_summary">Off: only this device can connect. On: other devices may connect, limited to the network list below</string>
 <string name="endpoint_browser_unavailable">Browser authentication is unavailable on this device.</string>
+    <string name="endpoint_request_device_code">Request Device Code</string>
+    <string name="endpoint_auth_code">Verification Code</string>
+    <string name="endpoint_local_login">Local Login</string>
+    <string name="endpoint_open_verification_page">Open Verification Page</string>
 </resources>

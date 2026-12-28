@@ -77,8 +77,8 @@ class VPNStatusViewModel : BaseViewModel<VPNStatusState, Nothing>() {
         it.submitVPNBrowserResponse(target, result)
     }
 
-    fun cancelChallenge(target: VPNAuthTarget) {
-        launch { respond { it.cancelVPNAuthChallenge(target) } }
+    suspend fun requestDeviceCode(target: VPNAuthTarget): Boolean = respond {
+        it.requestVPNDeviceCode(target)
     }
 
     private suspend fun respond(action: (CommandClient) -> Unit): Boolean = withContext(Dispatchers.IO) {
