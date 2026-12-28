@@ -430,6 +430,14 @@ interface PlatformInterfaceWrapper : PlatformInterface {
             }
         } ?: throw IllegalStateException("auto-redirect handler closed")
 
+        override fun getRedirectPacket(): ParcelFileDescriptor = handle.use {
+            try {
+                ParcelFileDescriptor.adoptFd(it.redirectPacketFileDescriptor())
+            } catch (e: Exception) {
+                throw IllegalStateException(e.message ?: e.toString())
+            }
+        } ?: throw IllegalStateException("auto-redirect handler closed")
+
         override fun getRouteAddressSet(): ParcelFileDescriptor = handle.use {
             try {
                 ParcelFileDescriptor.adoptFd(it.routeAddressSetFileDescriptor())
@@ -543,6 +551,8 @@ interface PlatformInterfaceWrapper : PlatformInterface {
     ) : ShellSession {
         override fun masterFD(): Int = session.masterFD()
 
+        override fun stderrFD(): Int = session.stderrFD()
+
         override fun resize(rows: Int, cols: Int) {
             session.resize(rows, cols)
         }
@@ -562,8 +572,11 @@ interface PlatformInterfaceWrapper : PlatformInterface {
         private val rootSession: IRootShellSession,
     ) : ShellSession {
         private val masterPfd: ParcelFileDescriptor = rootSession.masterFD
+        private val stderrPfd: ParcelFileDescriptor? = rootSession.stderrFD
 
         override fun masterFD(): Int = masterPfd.fd
+
+        override fun stderrFD(): Int = stderrPfd?.fd ?: -1
 
         override fun resize(rows: Int, cols: Int) {
             rootSession.resize(rows, cols)
